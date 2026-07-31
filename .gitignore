@@ -1,0 +1,71 @@
+# ============================================================================
+# Fintendo .gitignore
+#
+# O repositório contém apenas a "inteligência" do projeto:
+# scripts, configs, Makefile e documentação.
+# Todos os dados pesados são baixados/gerados sob demanda.
+# ============================================================================
+
+# -----------------------------------------------------------
+# Imagens de disco (baixadas sob demanda)
+# -----------------------------------------------------------
+images/raspberrypi/
+images/orangepi/
+images/odroid/
+images/rockchip/
+images/x86/
+images/recalbox-original/
+*.img
+*.img.gz
+*.img.xz
+
+# -----------------------------------------------------------
+# Partições montadas da imagem base (geradas por download-base.sh --mount)
+# -----------------------------------------------------------
+BOOT/
+RECALBOX/
+SHARE/
+
+# -----------------------------------------------------------
+# Dados migrados (gerados por make migrate)
+# -----------------------------------------------------------
+BATOCERA/userdata/roms/
+BATOCERA/userdata/bios/
+BATOCERA/userdata/saves/
+BATOCERA/userdata/music/
+BATOCERA/userdata/screenshots/
+BATOCERA/userdata/system/batocera.conf
+BATOCERA/userdata/system/.emulationstation/
+
+# -----------------------------------------------------------
+# Output de build (gerado por make build)
+# -----------------------------------------------------------
+output/
+
+# -----------------------------------------------------------
+# Arquivos temporários e de sistema
+# -----------------------------------------------------------
+.loop_device
+*.log
+*.tmp
+*~
+.DS_Store
+Thumbs.db
+
+# -----------------------------------------------------------
+# O que É versionado (referência):
+#
+# Makefile
+# README.md
+# .gitignore
+# BATOCERA/README.md
+# BATOCERA/scripts/migrate.sh
+# BATOCERA/scripts/build-image.sh
+# BATOCERA/scripts/flash-and-deploy.sh
+# BATOCERA/scripts/convert-config.sh
+# BATOCERA/scripts/convert-gamelists.sh
+# BATOCERA/scripts/migrate-roms.sh
+# BATOCERA/scripts/download-base.sh
+# BATOCERA/userdata/system/.keep
+# images/download.sh
+# -----------------------------------------------------------
