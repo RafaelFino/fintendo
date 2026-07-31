@@ -235,26 +235,25 @@ Após gravar o SD e ligar o board:
 Este projeto é distribuído sob a Licença de Código-Fonte para Uso Não Comercial (CNSL v1.0).
 
 Você é livre para:
-
-✅ Utilizar o software para fins pessoais, educacionais, acadêmicos e de pesquisa.
-✅ Estudar o código-fonte.
-✅ Modificar o software para suas próprias necessidades.
-✅ Compartilhar cópias do projeto, original ou modificado, desde que esta licença seja mantida e os créditos aos autores sejam preservados.
+- Utilizar o software para fins pessoais, educacionais, acadêmicos e de pesquisa.
+- Estudar o código-fonte.
+- Modificar o software para suas próprias necessidades.
+- Compartilhar cópias do projeto, original ou modificado, desde que esta licença seja mantida e os créditos aos autores sejam preservados.
 
 As seguintes ações não são permitidas sem autorização prévia e por escrito do autor:
+- Vender ou revender este software.
+- Utilizar este software em produtos ou serviços comerciais.
+- Oferecer este software como serviço (SaaS), hospedagem ou assinatura.
+- Incorporar este software em soluções comerciais.
+- Remover ou alterar os créditos, avisos de copyright ou referências aos autores originais.
 
-❌ Vender ou revender este software.
-❌ Utilizar este software em produtos ou serviços comerciais.
-❌ Oferecer este software como serviço (SaaS), hospedagem ou assinatura.
-❌ Incorporar este software em soluções comerciais.
-❌ Remover ou alterar os créditos, avisos de copyright ou referências aos autores originais.
-Atribuição
+### Atribuição
 
 Ao redistribuir este projeto, integral ou parcialmente, é obrigatório:
+- Manter os créditos dos autores originais.
+- Preservar este arquivo de licença (LICENSE).
+- Indicar claramente quaisquer modificações realizadas no código.
 
-Manter os créditos dos autores originais.
-Preservar este arquivo de licença (LICENSE).
-Indicar claramente quaisquer modificações realizadas no código.
-Licenciamento Comercial
+### Licenciamento Comercial
 
-Caso deseje utilizar este software em atividades comerciais, entre em contato para obter uma licença comercial.
+Caso deseje utilizar este software em atividades comerciais, entre em contato para obter uma licença comercial. (rafael.gottardi@gmail.com)
