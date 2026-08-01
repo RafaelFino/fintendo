@@ -149,8 +149,8 @@ help: ## Mostrar esta ajuda
 	@echo "    make build BOARD=rock5c        # Rock 5C"
 	@echo "    make build BOARD=rockpro64     # RockPro64"
 	@echo ""
-	@echo "  Resultado em: output/fintendo-BOARD.img.gz"
-	@echo "  Gravar com:   gunzip -c output/fintendo-BOARD.img.gz | sudo dd of=/dev/sdX bs=4M status=progress"
+	@echo "  Resultado em: output/fintendo-BOARD.img"
+	@echo "  Gravar com:   sudo dd if=output/fintendo-BOARD.img of=/dev/sdX bs=4M status=progress"
 	@echo ""
 	@echo "  FLUXO COMPLETO (do zero):"
 	@echo "    make setup                     # Baixa base + monta + migra"
@@ -272,6 +272,9 @@ ifndef BOARD
 	$(error Uso: make build BOARD=rpi3bplus)
 endif
 	@bash $(SCRIPTS_DIR)/build-image.sh $(BOARD)
+
+build-multi: ## Gerar imagens para múltiplos boards (otimizado, copia dados 1x)
+	@bash $(SCRIPTS_DIR)/build-multi.sh rpi3 rpi3bplus orangepi4pro rpi5
 
 deploy: ## Copiar dados para SD com Batocera (DEVICE=/dev/sdX)
 ifndef DEVICE

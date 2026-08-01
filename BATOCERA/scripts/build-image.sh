@@ -23,6 +23,9 @@ FINTENDO_ROOT="$(dirname "$PROJECT_ROOT")"
 IMAGES_DIR="$FINTENDO_ROOT/images"
 OUTPUT_DIR="$FINTENDO_ROOT/output"
 
+# Garantir que /usr/sbin está no PATH (mke2fs, sfdisk, fdisk ficam lá)
+export PATH="/usr/sbin:/sbin:$PATH"
+
 # Cores
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -58,6 +61,7 @@ declare -A BOARD_IMAGES=(
     ["rock5a"]="rockchip/batocera-rk3588-rock-5a-41-20241231.img.gz"
     ["rock5c"]="rockchip/batocera-rk3588-rock-5c-41-20241231.img.gz"
     ["rockpro64"]="rockchip/batocera-rk3399-rockpro64-40-20240801.img.gz"
+    ["x86"]="x86/batocera-x86-30-20210302.img.gz"
 )
 
 # Mapeamento de sistemas ROM
@@ -170,6 +174,25 @@ if [[ -f "$FINTENDO_ROOT/SHARE/system/.emulationstation/es_settings.cfg" ]]; the
 fi
 ok "  system/"
 
+# Configs de emuladores (retroarch, mupen64, ppsspp, shadersets, etc.)
+if [[ -d "$FINTENDO_ROOT/SHARE/system/configs" ]]; then
+    info "  Copiando configs/ (emuladores, shadersets)..."
+    cp -a "$FINTENDO_ROOT/SHARE/system/configs" "$USERDATA_DIR/system/"
+    configs_count=$(find "$USERDATA_DIR/system/configs" -type f | wc -l)
+    ok "  configs/ ($configs_count arquivos)"
+fi
+
+# Temas do EmulationStation (se houver)
+if [[ -d "$FINTENDO_ROOT/SHARE/system/.emulationstation/themes" ]]; then
+    themes_count=$(find "$FINTENDO_ROOT/SHARE/system/.emulationstation/themes" -type f 2>/dev/null | wc -l)
+    if [[ $themes_count -gt 0 ]]; then
+        info "  Copiando themes/..."
+        cp -a "$FINTENDO_ROOT/SHARE/system/.emulationstation/themes" \
+            "$USERDATA_DIR/system/.emulationstation/"
+        ok "  themes/ ($themes_count arquivos)"
+    fi
+fi
+
 # BIOS
 info "  Copiando bios/..."
 mkdir -p "$USERDATA_DIR/bios"
@@ -237,15 +260,20 @@ fi
 echo ""
 
 # ═══════════════════════════════════════════════════════════════
-# ETAPA 2: Medir tamanho exato
+# ETAPA 2: Medir tamanho e limitar a 32GB
 # ═══════════════════════════════════════════════════════════════
 info "ETAPA 2: Calculando tamanho..."
 DATA_SIZE_KB=$(du -sk "$USERDATA_DIR" | cut -f1)
 DATA_SIZE_MB=$((DATA_SIZE_KB / 1024))
 
-# Margem: dados + 15% + 256MB (metadados ext4, inodes, journal)
-SHARE_SIZE_MB=$(( DATA_SIZE_MB + DATA_SIZE_MB * 15 / 100 + 256 ))
-info "Dados: ${DATA_SIZE_MB}MB → Partição SHARE: ${SHARE_SIZE_MB}MB"
+# Tamanho máximo da imagem: 32GB (tamanho real de um SD de 32GB dos fabricantes)
+# Cartões "32GB" variam de 29.1-29.8 GiB. Usamos 29800MB como limite
+# seguro que funciona com qualquer cartão 32GB do mercado.
+MAX_IMAGE_MB=29800
+
+# Margem ideal: dados + 10% + 128MB (metadados ext4, inodes, journal)
+SHARE_SIZE_MB=$(( DATA_SIZE_MB + DATA_SIZE_MB * 10 / 100 + 128 ))
+info "Dados: ${DATA_SIZE_MB}MB → Partição SHARE desejada: ${SHARE_SIZE_MB}MB"
 echo ""
 
 # ═══════════════════════════════════════════════════════════════
@@ -264,51 +292,89 @@ IMG_SIZE_MB=$((IMG_SIZE / 1048576))
 ok "Imagem base: ${IMG_SIZE_MB}MB"
 
 # ═══════════════════════════════════════════════════════════════
-# ETAPA 4: Expandir imagem e recriar partição SHARE
+# ETAPA 4: Expandir imagem e criar partição SHARE
 # ═══════════════════════════════════════════════════════════════
 info "ETAPA 4: Configurando partição SHARE..."
 
-# Obter início da partição SHARE (última partição Linux)
-PART_INFO=$(fdisk -l "$IMG_FILE" 2>/dev/null | grep "^${IMG_FILE}" | tail -1)
-SHARE_START=$(echo "$PART_INFO" | awk '{print $2}')
+# Detectar layout de partições usando sfdisk -d (output estruturado, independente de locale)
+SFDISK_DUMP=$(sfdisk -d "$IMG_FILE" 2>/dev/null)
+
+LAST_END=0
+PART_COUNT=0
+SFDISK_ENTRIES=""
+while IFS= read -r line; do
+    [[ "$line" == *" : start="* ]] || continue
+    p_start=$(echo "$line" | grep -oP 'start=\s*\K[0-9]+')
+    p_size=$(echo "$line" | grep -oP 'size=\s*\K[0-9]+')
+    p_type=$(echo "$line" | grep -oP 'type=\K[0-9a-fA-F]+')
+    [[ "$p_type" == "ee" ]] && continue
+    [[ -z "$p_start" || -z "$p_size" ]] && continue
+    [[ "$p_start" -lt 2 ]] 2>/dev/null && continue
+    PART_COUNT=$((PART_COUNT + 1))
+    p_end=$((p_start + p_size - 1))
+    SFDISK_ENTRIES+="${p_start},${p_size},${p_type}"$'\n'
+    [[ $p_end -gt $LAST_END ]] && LAST_END=$p_end
+done <<< "$SFDISK_DUMP"
+
+if [[ $LAST_END -eq 0 ]]; then
+    error "Não foi possível detectar partições na imagem base"
+    rm -rf "$WORK_DIR"
+    exit 1
+fi
+
+# SHARE começa após última partição, alinhada a 2048 setores
+SHARE_START=$(( (LAST_END + 1 + 2047) / 2048 * 2048 ))
+SHARE_START_BYTES=$((SHARE_START * 512))
+info "Partições de boot/sistema: $((SHARE_START_BYTES / 1048576))MB ($PART_COUNT partições)"
 
 # Calcular tamanho total necessário
-SHARE_START_BYTES=$((SHARE_START * 512))
 SHARE_SIZE_BYTES=$((SHARE_SIZE_MB * 1048576))
 TOTAL_SIZE_BYTES=$((SHARE_START_BYTES + SHARE_SIZE_BYTES))
 TOTAL_SIZE_MB=$((TOTAL_SIZE_BYTES / 1048576))
 
-# Redimensionar imagem para o tamanho exato
+# ─── Aplicar cap de 32GB ───────────────────────────────────────
+if [[ $TOTAL_SIZE_MB -gt $MAX_IMAGE_MB ]]; then
+    warn "Imagem calculada (${TOTAL_SIZE_MB}MB) excede o limite de ${MAX_IMAGE_MB}MB para SD 32GB"
+    MAX_SHARE_BYTES=$((MAX_IMAGE_MB * 1048576 - SHARE_START_BYTES))
+    MAX_SHARE_MB=$((MAX_SHARE_BYTES / 1048576))
+
+    if [[ $MAX_SHARE_MB -lt $DATA_SIZE_MB ]]; then
+        error "IMPOSSÍVEL: Os dados (${DATA_SIZE_MB}MB) não cabem no SD de 32GB!"
+        error "Espaço disponível para SHARE: ${MAX_SHARE_MB}MB (partições de boot usam $((SHARE_START_BYTES / 1048576))MB)"
+        error ""
+        error "Opções:"
+        error "  1. Remova ROMs que não usa para reduzir abaixo de ${MAX_SHARE_MB}MB"
+        error "  2. Use um SD de 64GB (ajuste MAX_IMAGE_MB no script)"
+        echo ""
+        rm -rf "$WORK_DIR"
+        exit 1
+    fi
+
+    SHARE_SIZE_MB=$MAX_SHARE_MB
+    SHARE_SIZE_BYTES=$((SHARE_SIZE_MB * 1048576))
+    TOTAL_SIZE_BYTES=$((SHARE_START_BYTES + SHARE_SIZE_BYTES))
+    TOTAL_SIZE_MB=$((TOTAL_SIZE_BYTES / 1048576))
+    OVERHEAD_MB=$((SHARE_SIZE_MB - DATA_SIZE_MB))
+    warn "Partição SHARE ajustada: ${SHARE_SIZE_MB}MB (${OVERHEAD_MB}MB de margem livre)"
+    info "Imagem final: ${TOTAL_SIZE_MB}MB (cabe no SD de 32GB)"
+fi
+
+# Redimensionar imagem
 info "Redimensionando imagem para ${TOTAL_SIZE_MB}MB..."
 truncate -s "$TOTAL_SIZE_BYTES" "$IMG_FILE"
 
-# Obter info da partição 1 (BOOT/sistema)
-PART1_INFO=$(fdisk -l "$IMG_FILE" 2>/dev/null | grep "^${IMG_FILE}" | head -1)
-if echo "$PART1_INFO" | grep -q '\*'; then
-    PART1_START=$(echo "$PART1_INFO" | awk '{print $3}')
-    PART1_END=$(echo "$PART1_INFO" | awk '{print $4}')
-else
-    PART1_START=$(echo "$PART1_INFO" | awk '{print $2}')
-    PART1_END=$(echo "$PART1_INFO" | awk '{print $3}')
-fi
-PART1_SECTORS=$((PART1_END - PART1_START + 1))
-
-# Reescrever tabela de partições
+# Reescrever tabela de partições (originais + SHARE)
 TOTAL_SECTORS=$((TOTAL_SIZE_BYTES / 512))
 SHARE_SECTORS=$((TOTAL_SECTORS - SHARE_START))
 
 info "Escrevendo tabela de partições..."
 {
     echo "label: dos"
-    echo "${PART1_START},${PART1_SECTORS},c"
+    echo -n "$SFDISK_ENTRIES"
     echo "${SHARE_START},${SHARE_SECTORS},83"
 } | sfdisk "$IMG_FILE" --force --no-reread 2>/dev/null || true
 
-# Verificar
-PART_FINAL=$(fdisk -l "$IMG_FILE" 2>/dev/null | grep "^${IMG_FILE}" | tail -1)
-SHARE_END_FINAL=$(echo "$PART_FINAL" | awk '{print $3}')
-SHARE_SECTORS_FINAL=$((SHARE_END_FINAL - SHARE_START + 1))
-SHARE_MB_FINAL=$((SHARE_SECTORS_FINAL * 512 / 1048576))
+SHARE_MB_FINAL=$((SHARE_SECTORS * 512 / 1048576))
 ok "Partição SHARE: ${SHARE_MB_FINAL}MB (inicio setor $SHARE_START)"
 
 # ═══════════════════════════════════════════════════════════════
@@ -318,7 +384,7 @@ info "ETAPA 5: Criando filesystem ext4 e copiando dados..."
 
 # Criar ext4 direto na imagem usando offset
 SHARE_OFFSET=$((SHARE_START * 512))
-SHARE_BLOCKS=$((SHARE_SECTORS_FINAL * 512 / 4096))
+SHARE_BLOCKS=$((SHARE_SECTORS * 512 / 4096))
 
 # Tentar mke2fs com -E offset (e2fsprogs >= 1.45)
 mke2fs -t ext4 -L SHARE -m 0 -b 4096 -q \
@@ -329,7 +395,7 @@ if [[ $? -ne 0 ]]; then
     # Fallback: criar arquivo separado e injetar
     warn "mke2fs offset não suportado, usando fallback..."
     SHARE_FILE="$WORK_DIR/share.ext4"
-    truncate -s $((SHARE_SECTORS_FINAL * 512)) "$SHARE_FILE"
+    truncate -s $((SHARE_SECTORS * 512)) "$SHARE_FILE"
     mke2fs -t ext4 -L SHARE -m 0 -b 4096 -q "$SHARE_FILE" "$SHARE_BLOCKS"
     dd if="$SHARE_FILE" of="$IMG_FILE" bs=1048576 \
         seek=$((SHARE_OFFSET / 1048576)) conv=notrunc 2>/dev/null
@@ -369,33 +435,25 @@ ok "Dados gravados na imagem"
 echo ""
 
 # ═══════════════════════════════════════════════════════════════
-# ETAPA 6: Comprimir
+# ETAPA 6: Finalizar imagem
 # ═══════════════════════════════════════════════════════════════
-info "ETAPA 6: Comprimindo imagem final..."
+info "ETAPA 6: Finalizando imagem..."
 FINAL_IMG="$OUTPUT_DIR/fintendo-${BOARD}.img"
 mv "$IMG_FILE" "$FINAL_IMG"
 
 # Limpar work dir (libera os ~25GB de dados copiados)
 rm -rf "$WORK_DIR"
 
-gzip -f "$FINAL_IMG" 2>/dev/null || true
-
-FINAL_FILE="${FINAL_IMG}.gz"
-if [[ -f "$FINAL_FILE" ]]; then
-    FINAL_SIZE=$(du -h "$FINAL_FILE" | cut -f1)
-else
-    FINAL_FILE="$FINAL_IMG"
-    FINAL_SIZE=$(du -h "$FINAL_FILE" | cut -f1)
-fi
+FINAL_SIZE=$(du -h "$FINAL_IMG" | cut -f1)
 
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
-ok "Imagem pronta: $FINAL_FILE ($FINAL_SIZE)"
+ok "Imagem pronta: $FINAL_IMG ($FINAL_SIZE)"
 echo ""
 echo "  Para gravar no SD card:"
-echo "    gunzip -c '$FINAL_FILE' | sudo dd of=/dev/sdX bs=4M status=progress"
+echo "    sudo dd if='$FINAL_IMG' of=/dev/sdX bs=4M status=progress"
 echo ""
-echo "  Ou use balenaEtcher (aceita .img.gz direto)"
+echo "  Ou use balenaEtcher (aceita .img direto)"
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
