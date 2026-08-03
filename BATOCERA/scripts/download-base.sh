@@ -305,7 +305,7 @@ esac
 # -----------------------------------------------------------
 echo ""
 echo "╔═══════════════════════════════════════════════════════╗"
-echo "║    FINTENDO — Download da Imagem Base (finoPi)       ║"
+echo "║    FINTENDO -- Download da Imagem Base (finoPi)       ║"
 echo "╚═══════════════════════════════════════════════════════╝"
 echo ""
 

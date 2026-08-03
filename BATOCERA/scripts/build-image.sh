@@ -126,7 +126,7 @@ fi
 # -----------------------------------------------------------
 echo ""
 echo "╔═══════════════════════════════════════════════════════╗"
-echo "║   FINTENDO — Build de Imagem Completa                ║"
+echo "║   FINTENDO -- Build de Imagem Completa                ║"
 echo "╚═══════════════════════════════════════════════════════╝"
 echo ""
 info "Board: $BOARD"

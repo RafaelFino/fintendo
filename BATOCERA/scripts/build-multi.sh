@@ -123,7 +123,7 @@ EXPENDABLE_SYSTEMS=("dreamcast" "psp" "saturn" "gamecube" "wii" "nds" "scummvm" 
 
 echo ""
 echo "╔═══════════════════════════════════════════════════════╗"
-echo "║        FINTENDO 2.0 — Build Multi-Board             ║"
+echo "║        FINTENDO 2.0 -- Build Multi-Board              ║"
 echo "╚═══════════════════════════════════════════════════════╝"
 echo ""
 info "Boards: ${BOARDS[*]}"
@@ -150,13 +150,12 @@ else
     info "  [1/8] Configuração do sistema..."
     mkdir -p "$SHARED_USERDATA/system/.emulationstation"
 
-    # batocera.conf (convertido de recalbox.conf)
+    # batocera.conf (versão Fintendo 2.0 otimizada)
     if [[ -f "$PROJECT_ROOT/userdata/system/batocera.conf" ]]; then
         cp "$PROJECT_ROOT/userdata/system/batocera.conf" "$SHARED_USERDATA/system/"
     else
-        bash "$SCRIPT_DIR/convert-config.sh" \
-            "$FINTENDO_ROOT/SHARE/system/recalbox.conf" \
-            "$SHARED_USERDATA/system/batocera.conf" > /dev/null
+        error "batocera.conf não encontrado em BATOCERA/userdata/system/"
+        exit 1
     fi
 
     # es_input.cfg (perfis de joystick — formato idêntico)
@@ -306,7 +305,7 @@ else
     ok "  saves/ ($saves_count arquivos)"
 
     # ─── 1.8 SSH (authorized_keys) ───────────────────────────────
-    info "  [8/9] Chaves SSH..."
+    info "  [8/10] Chaves SSH..."
     mkdir -p "$SHARED_USERDATA/system/ssh"
     curl -sL "https://github.com/rafaelfino.keys" > "$SHARED_USERDATA/system/ssh/authorized_keys" 2>/dev/null
     if [[ -s "$SHARED_USERDATA/system/ssh/authorized_keys" ]]; then
@@ -316,8 +315,16 @@ else
         warn "  Não foi possível baixar chaves SSH (sem internet?)"
     fi
 
-    # ─── 1.9 Música (BGM do EmulationStation) ────────────────────
-    info "  [9/9] Músicas BGM..."
+    # ─── 1.9 Splash screen ──────────────────────────────────────
+    info "  [9/10] Splash screen..."
+    if [[ -d "$PROJECT_ROOT/userdata/splash" ]]; then
+        mkdir -p "$SHARED_USERDATA/splash"
+        cp -a "$PROJECT_ROOT/userdata/splash/"* "$SHARED_USERDATA/splash/"
+        ok "  splash/ (vídeo + legenda Fintendo 2.0)"
+    fi
+
+    # ─── 1.10 Música (BGM do EmulationStation) ───────────────────
+    info "  [10/10] Músicas BGM..."
     if [[ -d "$FINTENDO_ROOT/SHARE/music" ]]; then
         music_count=$(find "$FINTENDO_ROOT/SHARE/music" -maxdepth 1 -type f 2>/dev/null | wc -l)
         if [[ $music_count -gt 0 ]]; then
@@ -549,6 +556,39 @@ for BOARD in "${BOARDS[@]}"; do
             mv "$exc_dir" "$SHARED_USERDATA/roms/$exc_name"
         done
     fi
+
+    # --- Desabilitar autoresize no batocera-boot.conf (partição FAT32) ---
+    info "Desabilitando autoresize na partição de boot..."
+    BOOT_OFFSET=$(($(echo "$SFDISK_ENTRIES" | head -1 | cut -d, -f1) * 512))
+    BOOT_SIZE=$(($(echo "$SFDISK_ENTRIES" | head -1 | cut -d, -f2) * 512))
+
+    # Usar mtools para acessar FAT32 sem montar (via offset)
+    export MTOOLS_SKIP_CHECK=1
+    MTOOLSRC="$WORK_DIR/mtoolsrc"
+    echo "drive c: file=\"$IMG_FILE\" offset=$BOOT_OFFSET" > "$MTOOLSRC"
+    export MTOOLSRC
+
+    # Extrair batocera-boot.conf, modificar, e reinjetar
+    BOOT_CONF="$WORK_DIR/batocera-boot.conf"
+    mcopy -i "$IMG_FILE@@$BOOT_OFFSET" ::/batocera-boot.conf "$BOOT_CONF" 2>/dev/null || true
+
+    if [[ -f "$BOOT_CONF" ]]; then
+        # Desabilitar autoresize e splash (já vem sem splash customizado)
+        sed -i \
+            -e 's/^autoresize=true/autoresize=false/' \
+            -e 's/^autoresize=yes/autoresize=false/' \
+            "$BOOT_CONF"
+        # Garantir que autoresize está false
+        if ! grep -q "^autoresize=" "$BOOT_CONF"; then
+            echo "autoresize=false" >> "$BOOT_CONF"
+        fi
+        # Reinjetar o arquivo modificado
+        mcopy -i "$IMG_FILE@@$BOOT_OFFSET" -o "$BOOT_CONF" ::/batocera-boot.conf 2>/dev/null
+        ok "autoresize=false configurado"
+    else
+        warn "batocera-boot.conf não encontrado na partição de boot"
+    fi
+    unset MTOOLSRC
 
     # --- Mover imagem final ---
     FINAL_IMG="$OUTPUT_DIR/fintendo2-${BOARD}.img"

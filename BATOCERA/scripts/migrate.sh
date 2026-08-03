@@ -113,9 +113,9 @@ fi
 cat <<'BANNER'
 
   ╔═══════════════════════════════════════════════════════════╗
-  ║        FINTENDO — Migração Recalbox → Batocera           ║
+  ║      FINTENDO -- Migracao Recalbox -> Batocera            ║
   ║                                                           ║
-  ║  Recalbox 18.07 (rpi3) → Batocera 39+ (multi-board)     ║
+  ║  Recalbox 18.07 (rpi3) -> Batocera 39+ (multi-board)      ║
   ╚═══════════════════════════════════════════════════════════╝
 
 BANNER

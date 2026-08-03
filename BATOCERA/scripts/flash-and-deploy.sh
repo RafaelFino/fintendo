@@ -206,7 +206,7 @@ REAL_GID=$(id -g "$REAL_USER" 2>/dev/null || echo 1000)
 if [[ -z "$BOARD" && $DEPLOY_ONLY -eq 0 ]]; then
     echo ""
     echo "╔═══════════════════════════════════════════════════════╗"
-    echo "║      FINTENDO — Flash & Deploy Batocera              ║"
+    echo "║      FINTENDO -- Flash & Deploy Batocera              ║"
     echo "╚═══════════════════════════════════════════════════════╝"
     echo ""
     echo "Selecione o board de destino:"
@@ -584,7 +584,7 @@ fi
 
 echo ""
 echo "╔═══════════════════════════════════════════════════════════╗"
-echo "║  ATENÇÃO: TODOS OS DADOS NO SD CARD SERÃO APAGADOS!     ║"
+echo "║  ATENCAO: TODOS OS DADOS NO SD CARD SERAO APAGADOS!       ║"
 echo "║  Dispositivo: $DEVICE"
 echo "║  Tamanho: ${SD_SIZE_GB}GB ${SD_MODEL}"
 echo "╚═══════════════════════════════════════════════════════════╝"

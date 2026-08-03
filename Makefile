@@ -102,7 +102,7 @@ UNIQUE_IMAGES := $(sort $(foreach b,$(BOARDS_ALL),$(IMG_$(b))))
 help: ## Mostrar esta ajuda
 	@echo ""
 	@echo "  ╔═══════════════════════════════════════════════════╗"
-	@echo "  ║         FINTENDO — Makefile de Migração          ║"
+	@echo "  ║         FINTENDO -- Makefile de Migracao          ║"
 	@echo "  ╚═══════════════════════════════════════════════════╝"
 	@echo ""
 	@echo "  SETUP (começar do zero):"
@@ -275,6 +275,15 @@ endif
 
 build-multi: ## Gerar imagens para múltiplos boards (otimizado, copia dados 1x)
 	@bash $(SCRIPTS_DIR)/build-multi.sh rpi3 rpi3bplus orangepi4pro rpi5
+
+deploy-sd: ## Gravar Fintendo 2.0 direto no SD (BOARD=nome DEVICE=/dev/sdX)
+ifndef BOARD
+	$(error Uso: make deploy-sd BOARD=rpi3bplus DEVICE=/dev/sdX)
+endif
+ifndef DEVICE
+	$(error Uso: make deploy-sd BOARD=rpi3bplus DEVICE=/dev/sdX)
+endif
+	@bash $(PROJECT_ROOT)/RECALBOX/scripts/deploy-to-sd.sh $(BOARD) $(DEVICE)
 
 deploy: ## Copiar dados para SD com Batocera (DEVICE=/dev/sdX)
 ifndef DEVICE

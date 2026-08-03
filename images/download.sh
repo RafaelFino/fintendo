@@ -94,7 +94,7 @@ download_entry() {
 list_catalog() {
     echo ""
     echo "╔═══════════════════════════════════════════════════════════╗"
-    echo "║       Catálogo de Imagens Batocera Disponíveis           ║"
+    echo "║       Catálogo de Imagens Batocera Disponíveis            ║"
     echo "╚═══════════════════════════════════════════════════════════╝"
     echo ""
     printf "  %-14s %-12s %-50s %s\n" "BOARD" "PASTA" "ARQUIVO" "STATUS"
@@ -162,7 +162,7 @@ esac
 
 echo ""
 echo "╔═══════════════════════════════════════════════════════╗"
-echo "║     FINTENDO — Download de Imagens Batocera          ║"
+echo "║     FINTENDO — Download de Imagens Batocera           ║"
 echo "╚═══════════════════════════════════════════════════════╝"
 echo ""
 
