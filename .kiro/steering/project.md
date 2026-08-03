@@ -9,7 +9,9 @@ Fintendo 2.0 é uma distribuição retrogaming baseada em **Recalbox** (para boa
 ### Recalbox (preferido — preserva todas as customizações)
 - **Boards**: rpi3, rpi3bplus, rpi4, rpi5, x86
 - **Script**: `RECALBOX/scripts/deploy-to-sd.sh BOARD /dev/sdX`
-- **Fluxo**: Grava Recalbox 10 stock → expande p2 (SHARE) → copia dados do finoPi original direto (sem conversão)
+- **Fluxo**: Grava Recalbox 10 stock → cria p2 SHARE (exFAT) + p3 OVERLAY (ext4) → copia dados em `SHARE/recalbox/`
+- **IMPORTANTE**: O Recalbox 10 usa **ExFAT** na SHARE (não ext4!). Dados ficam em `recalbox/` dentro da partição.
+- **Layout final no SD**: p1=BOOT(FAT32, 6GB, squashfs+kernel) | p2=SHARE(exFAT, ~22GB) | p3=OVERLAY(ext4, 1GB)
 - **URLs oficiais**: `https://upgrade.recalbox.com/latest/download/{board}/recalbox-{board}.img.xz`
   - rpi3 → `rpi3/recalbox-rpi3.img.xz`
   - rpi4 → `rpi4_64/recalbox-rpi4_64.img.xz`
